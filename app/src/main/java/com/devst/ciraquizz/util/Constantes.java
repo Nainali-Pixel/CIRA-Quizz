@@ -31,7 +31,6 @@ public class Constantes {
     public static final boolean EXIGIR_SESION_ADMIN = true;
 
     // UIDs de Firebase Auth que tienen acceso admin.
-    // Reemplazá "PEGAR_UID_AQUI" por el UID real del admin (podés agregar más separados por comas).
     public static final java.util.Set<String> UIDS_ADMIN =
             new java.util.HashSet<>(java.util.Arrays.asList(
                     "N2JFyZBpWCOfKAJf9t1SRkYSJ313"
