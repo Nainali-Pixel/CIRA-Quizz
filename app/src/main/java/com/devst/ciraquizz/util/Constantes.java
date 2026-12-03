@@ -1,5 +1,8 @@
 package com.devst.ciraquizz.util;
 
+import java.util.Collections;
+import java.util.Set;
+
 // Nombres que usa toda la app (categorías de reciclaje y colecciones de Firestore)
 public class Constantes {
 
@@ -9,7 +12,7 @@ public class Constantes {
     public static final String PLASTICO = "PLASTICO";
     public static final String OTROS = "OTROS";
 
-    // Colecciones de Firestore (todo el equipo debe usar estos nombres)
+    // Colecciones de Firestore
     public static final String COL_PREGUNTAS   = "preguntas";
     public static final String COL_PUNTAJES    = "puntajes";
     public static final String COL_COMENTARIOS = "comentarios";
@@ -18,21 +21,15 @@ public class Constantes {
     // Tipos de pregunta
     public static final String TIPO_IMAGEN  = "IMAGEN";
     public static final String TIPO_TEORICA = "TEORICA";
-    // Desde dónde se escribió un comentario (campo "origen" en "comentarios")
+    
+    // Desde dónde se escribió un comentario
     public static final String ORIGEN_QUIZ = "QUIZ";
     public static final String ORIGEN_MENU = "MENU";
 
     // ── Control de administradores ──────────────────────────────────────────────
-    // Poné en true para activar la protección de pantallas admin.
-    // Luego agregá los UIDs de Firebase Auth de cada admin en la lista de abajo.
-    //
-    // ¿Cómo obtengo mi UID?
-    //   Firebase Console → Authentication → Users → columna "User UID"
     public static final boolean EXIGIR_SESION_ADMIN = true;
 
     // UIDs de Firebase Auth que tienen acceso admin.
-    public static final java.util.Set<String> UIDS_ADMIN =
-            new java.util.HashSet<>(java.util.Arrays.asList(
-                    "N2JFyZBpWCOfKAJf9t1SRkYSJ313"
-            ));
+    public static final Set<String> UIDS_ADMIN =
+            Collections.singleton("N2JFyZBpWCOfKAJf9t1SRkYSJ313");
 }

@@ -21,7 +21,7 @@ import static org.junit.Assert.*;
 public class ExampleUnitTest {
 
     @Test
-    public void catalogoResiduos_buscaCorrectamente() {
+    public void catalogoResiduos_buscaYResuelveCorrectamente() {
         Residuo r = CatalogoResiduos.buscar("  lata_aluminio ");
         assertNotNull(r);
         assertEquals(Constantes.ALUMINIO, r.getCategoria());
@@ -29,6 +29,13 @@ public class ExampleUnitTest {
         assertNull(CatalogoResiduos.buscar("QR_INEXISTENTE"));
         assertEquals("Otros", CatalogoResiduos.nombreContenedor(null));
         assertFalse(CatalogoResiduos.obtenerTodos().isEmpty());
+
+        // Resolución de QR por categoría y por clave directa
+        String claveResuelta = CatalogoResiduos.resolverCodigo("  plastico ");
+        assertNotNull(CatalogoResiduos.buscar(claveResuelta));
+        assertEquals(Constantes.PLASTICO, CatalogoResiduos.buscar(claveResuelta).getCategoria());
+        assertEquals("CAJA_CEREAL", CatalogoResiduos.resolverCodigo("CAJA_CEREAL"));
+        assertNull(CatalogoResiduos.resolverCodigo(null));
     }
 
     @Test
@@ -37,6 +44,8 @@ public class ExampleUnitTest {
         assertTrue(lista.size() >= 10);
         for (Pregunta p : lista) {
             assertNotNull(p.getTexto());
+            assertNotNull(p.getCategoria());
+            assertFalse(p.getCategoria().isEmpty());
             assertNotNull(p.getOpciones());
             assertEquals(4, p.getOpciones().size());
             assertTrue(p.getCorrecta() >= 0 && p.getCorrecta() < 4);
@@ -51,5 +60,11 @@ public class ExampleUnitTest {
         assertEquals(1_700_000_000_000L, FechaUtil.milisegundos(ahora));
         assertNull(ImagenUtil.base64ABitmap(null));
         assertNull(ImagenUtil.base64ABitmap(""));
+    }
+
+    @Test
+    public void conectorMySqlServer_estaDisponibleEnClasspath() throws ClassNotFoundException {
+        Class<?> driver = Class.forName("com.mysql.cj.jdbc.Driver");
+        assertNotNull(driver);
     }
 }

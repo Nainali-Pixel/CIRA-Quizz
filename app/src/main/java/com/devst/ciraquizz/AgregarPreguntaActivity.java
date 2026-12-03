@@ -1,15 +1,16 @@
 package com.devst.ciraquizz;
 
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
+import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
+import android.widget.ImageView.ScaleType;
 import android.widget.RadioButton;
 import android.widget.TextView;
 import android.widget.Toast;
-import android.view.View;
-import android.widget.ImageView.ScaleType;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -28,40 +29,42 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
-// Pantalla de admin - Agregar pregunta: crea un documento nuevo en la colección "preguntas".
-// Se abre desde el panel de administración (otro compañero):
-//     startActivity(new Intent(this, AgregarPreguntaActivity.class));
-//
-// Cómo queda guardada en Firestore (mismos campos que model/Pregunta.java):
-//   texto, opciones (4), correcta (0-3), tipo (IMAGEN / TEORICA), creadoPor (uid del admin),
-//   imagenBase64 (foto del residuo, solo si lleva imagen).
-// El quiz ya las lee solo, no hay que tocar nada más (QuizActivity muestra la foto si existe).
+// Pantalla de admin - Agregar o editar pregunta en la colección "preguntas" de Firestore.
 public class AgregarPreguntaActivity extends AppCompatActivity {
+
+    public static final String EXTRA_ID_PREGUNTA = "id_pregunta";
+
+    private static final String[] CATEGORIAS = {
+            Constantes.CARTON, Constantes.ALUMINIO, Constantes.PLASTICO, Constantes.OTROS
+    };
 
     private AdminViewModel viewModel;
     private EditText etTexto;
     private final EditText[] opciones = new EditText[4];
     private final RadioButton[] radios = new RadioButton[4];
-    private TextView chipConImagen, chipSoloTexto;
+    private final TextView[] chipsCategoria = new TextView[4];
+    private TextView chipConImagen, chipSoloTexto, txtInfoImagen;
     private View panelImagen;
     private ImageView imgPrevia;
     private Button btnGuardar;
 
-    private int correcta = 0;           // opción marcada como correcta (la A viene marcada)
-    private boolean llevaImagen = true; // el mockup abre con "Sí, lleva imagen"
-    private Uri imagenUri = null;       // foto elegida de la galería
+    private int correcta = 0;
+    private String categoriaSeleccionada = Constantes.CARTON;
+    private boolean llevaImagen = true;
+    private Uri imagenUri = null;
 
-    // Selector de galería: devuelve la Uri de la imagen elegida (o null si se cancela)
+    // Datos existentes cuando se abre en modo edición
+    private String idPreguntaEditar = null;
+    private String imagenEmojiExistente = "";
+    private String imagenBase64Existente = "";
+    private String residuoExistente = "";
+    private String creadoPorExistente = null;
+
     private final ActivityResultLauncher<String> selectorImagen =
             registerForActivityResult(new ActivityResultContracts.GetContent(), uri -> {
                 if (uri == null) return;
                 imagenUri = uri;
-                // Muestro la foto elegida en lugar del ícono
-                imgPrevia.setPadding(0, 0, 0, 0);
-                imgPrevia.setImageTintList(null);
-                imgPrevia.setScaleType(ScaleType.CENTER_CROP);
-                imgPrevia.setClipToOutline(true); // respeta las esquinas redondeadas
-                imgPrevia.setImageURI(uri);
+                mostrarVistaPreviaUri(uri);
             });
 
     @Override
@@ -70,30 +73,44 @@ public class AgregarPreguntaActivity extends AppCompatActivity {
         setContentView(R.layout.activity_agregar_pregunta);
         if (!AdminGuard.validar(this)) return;
 
-        ((TextView) findViewById(R.id.txtTituloAdmin)).setText(R.string.titulo_agregar_pregunta);
+        idPreguntaEditar = getIntent().getStringExtra(EXTRA_ID_PREGUNTA);
+        boolean modoEdicion = idPreguntaEditar != null && !idPreguntaEditar.trim().isEmpty();
+
+        ((TextView) findViewById(R.id.txtTituloAdmin)).setText(
+                modoEdicion ? R.string.titulo_editar_pregunta : R.string.titulo_agregar_pregunta);
         findViewById(R.id.btnAtras).setOnClickListener(v -> finish());
 
-        etTexto       = findViewById(R.id.etTextoPregunta);
-        opciones[0]   = findViewById(R.id.etOpcionA);
-        opciones[1]   = findViewById(R.id.etOpcionB);
-        opciones[2]   = findViewById(R.id.etOpcionC);
-        opciones[3]   = findViewById(R.id.etOpcionD);
-        radios[0]     = findViewById(R.id.rbOpcionA);
-        radios[1]     = findViewById(R.id.rbOpcionB);
-        radios[2]     = findViewById(R.id.rbOpcionC);
-        radios[3]     = findViewById(R.id.rbOpcionD);
-        chipConImagen = findViewById(R.id.chipConImagen);
-        chipSoloTexto = findViewById(R.id.chipSoloTexto);
-        panelImagen   = findViewById(R.id.panelImagen);
-        imgPrevia     = findViewById(R.id.imgPrevia);
-        btnGuardar    = findViewById(R.id.btnGuardar);
+        etTexto           = findViewById(R.id.etTextoPregunta);
+        opciones[0]       = findViewById(R.id.etOpcionA);
+        opciones[1]       = findViewById(R.id.etOpcionB);
+        opciones[2]       = findViewById(R.id.etOpcionC);
+        opciones[3]       = findViewById(R.id.etOpcionD);
+        radios[0]         = findViewById(R.id.rbOpcionA);
+        radios[1]         = findViewById(R.id.rbOpcionB);
+        radios[2]         = findViewById(R.id.rbOpcionC);
+        radios[3]         = findViewById(R.id.rbOpcionD);
+        chipsCategoria[0] = findViewById(R.id.chipCatCarton);
+        chipsCategoria[1] = findViewById(R.id.chipCatAluminio);
+        chipsCategoria[2] = findViewById(R.id.chipCatPlastico);
+        chipsCategoria[3] = findViewById(R.id.chipCatOtros);
+        chipConImagen     = findViewById(R.id.chipConImagen);
+        chipSoloTexto     = findViewById(R.id.chipSoloTexto);
+        txtInfoImagen     = findViewById(R.id.txtInfoImagen);
+        panelImagen       = findViewById(R.id.panelImagen);
+        imgPrevia         = findViewById(R.id.imgPrevia);
+        btnGuardar        = findViewById(R.id.btnGuardar);
 
-        // Los 4 radios están en filas separadas, así que los controlo a mano (solo uno marcado a la vez)
+        if (modoEdicion) {
+            btnGuardar.setText(R.string.btn_guardar_cambios);
+        }
+
         for (int i = 0; i < 4; i++) {
-            final int posicion = i;
-            radios[i].setOnClickListener(v -> marcarCorrecta(posicion));
+            final int pos = i;
+            radios[i].setOnClickListener(v -> marcarCorrecta(pos));
+            chipsCategoria[i].setOnClickListener(v -> seleccionarCategoria(CATEGORIAS[pos]));
         }
         marcarCorrecta(0);
+        seleccionarCategoria(Constantes.CARTON);
 
         chipConImagen.setOnClickListener(v -> elegirTipo(true));
         chipSoloTexto.setOnClickListener(v -> elegirTipo(false));
@@ -105,14 +122,70 @@ public class AgregarPreguntaActivity extends AppCompatActivity {
         viewModel = new ViewModelProvider(this).get(AdminViewModel.class);
         viewModel.getMensaje().observe(this, texto -> {
             Toast.makeText(this, texto, Toast.LENGTH_SHORT).show();
-            btnGuardar.setEnabled(true); // si hubo error, puede volver a intentar
+            btnGuardar.setEnabled(true);
         });
         viewModel.getGuardado().observe(this, ok -> {
             if (Boolean.TRUE.equals(ok)) {
-                Toast.makeText(this, "Pregunta guardada", Toast.LENGTH_SHORT).show();
-                finish(); // vuelve a la pantalla anterior
+                Toast.makeText(this, modoEdicion ? "Pregunta actualizada" : "Pregunta guardada",
+                        Toast.LENGTH_SHORT).show();
+                finish();
             }
         });
+        viewModel.getPreguntaDetalle().observe(this, this::rellenarParaEditar);
+
+        if (modoEdicion) {
+            btnGuardar.setEnabled(false);
+            viewModel.cargarPregunta(idPreguntaEditar);
+        }
+    }
+
+    private void rellenarParaEditar(Pregunta p) {
+        btnGuardar.setEnabled(true);
+        if (p == null) {
+            finish();
+            return;
+        }
+        etTexto.setText(p.getTexto() == null ? "" : p.getTexto());
+
+        if (p.getOpciones() != null) {
+            for (int i = 0; i < 4 && i < p.getOpciones().size(); i++) {
+                opciones[i].setText(p.getOpciones().get(i));
+            }
+        }
+        int cor = p.getCorrecta();
+        marcarCorrecta(cor >= 0 && cor < 4 ? cor : 0);
+
+        String cat = p.getCategoria();
+        seleccionarCategoria((cat == null || cat.trim().isEmpty()) ? Constantes.OTROS : cat);
+
+        boolean conImagen = Constantes.TIPO_IMAGEN.equals(p.getTipo()) || p.tieneFoto() || p.tieneImagen();
+        elegirTipo(conImagen);
+
+        imagenEmojiExistente = p.getImagen() == null ? "" : p.getImagen();
+        imagenBase64Existente = p.getImagenBase64() == null ? "" : p.getImagenBase64();
+        residuoExistente = p.getResiduo() == null ? "" : p.getResiduo();
+        creadoPorExistente = p.getCreadoPor();
+
+        Bitmap foto = p.tieneFoto() ? ImagenUtil.base64ABitmap(imagenBase64Existente) : null;
+        if (foto != null) {
+            prepararPreviaFoto();
+            imgPrevia.setImageBitmap(foto);
+        } else if (!imagenEmojiExistente.isEmpty()) {
+            txtInfoImagen.setText(getString(R.string.info_imagen_emoji, imagenEmojiExistente));
+        }
+    }
+
+    private void mostrarVistaPreviaUri(Uri uri) {
+        prepararPreviaFoto();
+        imgPrevia.setImageURI(uri);
+        txtInfoImagen.setText(R.string.info_imagen_seleccionada);
+    }
+
+    private void prepararPreviaFoto() {
+        imgPrevia.setPadding(0, 0, 0, 0);
+        imgPrevia.setImageTintList(null);
+        imgPrevia.setScaleType(ScaleType.CENTER_CROP);
+        imgPrevia.setClipToOutline(true);
     }
 
     private void marcarCorrecta(int posicion) {
@@ -120,7 +193,13 @@ public class AgregarPreguntaActivity extends AppCompatActivity {
         for (int i = 0; i < 4; i++) radios[i].setChecked(i == posicion);
     }
 
-    // Alterna entre "Sí, lleva imagen" y "No, solo texto"
+    private void seleccionarCategoria(String categoria) {
+        categoriaSeleccionada = categoria;
+        for (int i = 0; i < 4; i++) {
+            chipsCategoria[i].setSelected(CATEGORIAS[i].equals(categoria));
+        }
+    }
+
     private void elegirTipo(boolean conImagen) {
         llevaImagen = conImagen;
         chipConImagen.setSelected(conImagen);
@@ -135,7 +214,6 @@ public class AgregarPreguntaActivity extends AppCompatActivity {
             return;
         }
 
-        // Las 4 opciones son obligatorias porque el quiz siempre muestra A, B, C y D
         List<String> listaOpciones = new ArrayList<>();
         for (EditText et : opciones) {
             String opcion = et.getText().toString().trim();
@@ -146,34 +224,41 @@ public class AgregarPreguntaActivity extends AppCompatActivity {
             listaOpciones.add(opcion);
         }
 
-        // Si dice que lleva imagen, tiene que haber elegido una
         String imagenBase64 = "";
+        String emoji = "";
         if (llevaImagen) {
-            if (imagenUri == null) {
+            if (imagenUri != null) {
+                try {
+                    imagenBase64 = ImagenUtil.uriABase64(this, imagenUri);
+                } catch (IOException e) {
+                    Toast.makeText(this, "No se pudo leer la imagen", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+            } else if (!imagenBase64Existente.isEmpty()) {
+                imagenBase64 = imagenBase64Existente;
+            } else if (!imagenEmojiExistente.isEmpty()) {
+                emoji = imagenEmojiExistente;
+            } else {
                 Toast.makeText(this, "Elige la imagen del residuo", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            try {
-                // La foto se reduce primero (máx. 400 px) y se guarda como texto dentro de la pregunta
-                imagenBase64 = ImagenUtil.uriABase64(this, imagenUri);
-            } catch (IOException e) {
-                Toast.makeText(this, "No se pudo leer la imagen", Toast.LENGTH_SHORT).show();
                 return;
             }
         }
 
-        // creadoPor: el UID del admin con sesión; "admin" si todavía no está el login (modo pruebas)
         FirebaseUser usuario = FirebaseAuth.getInstance().getCurrentUser();
-        String creadoPor = usuario != null ? usuario.getUid() : "admin";
+        String creadoPor = creadoPorExistente != null && !creadoPorExistente.isEmpty()
+                ? creadoPorExistente
+                : (usuario != null ? usuario.getUid() : "admin");
 
-        // El campo "residuo" lo usa el historial de respuestas. El mockup no tiene un campo para
-        // el nombre del residuo, así que uso el mismo texto de la pregunta.
+        String residuo = residuoExistente != null && !residuoExistente.isEmpty() ? residuoExistente : texto;
         Pregunta pregunta = new Pregunta(texto, listaOpciones, correcta,
                 llevaImagen ? Constantes.TIPO_IMAGEN : Constantes.TIPO_TEORICA,
-                "", texto, creadoPor);
+                categoriaSeleccionada, emoji, residuo, creadoPor);
         pregunta.setImagenBase64(imagenBase64);
+        if (idPreguntaEditar != null && !idPreguntaEditar.trim().isEmpty()) {
+            pregunta.setId(idPreguntaEditar);
+        }
 
-        btnGuardar.setEnabled(false); // evita guardarla dos veces si toca el botón rápido
+        btnGuardar.setEnabled(false);
         viewModel.guardarPregunta(pregunta);
     }
 }

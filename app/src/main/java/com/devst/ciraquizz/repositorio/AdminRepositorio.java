@@ -9,11 +9,12 @@ import com.devst.ciraquizz.model.Pregunta;
 import com.devst.ciraquizz.model.Puntaje;
 import com.devst.ciraquizz.util.Constantes;
 import com.devst.ciraquizz.util.FechaUtil;
+import com.devst.ciraquizz.util.MensajesError;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
+import com.google.firebase.firestore.QuerySnapshot;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 // Todo lo que usan las pantallas de administración contra Firestore:
@@ -31,22 +32,15 @@ public class AdminRepositorio {
         db.collection(Constantes.COL_COMENTARIOS)
                 .get()
                 .addOnSuccessListener(consulta -> {
-                    List<Comentario> lista = new ArrayList<>();
-                    for (QueryDocumentSnapshot doc : consulta) {
-                        try {
-                            lista.add(doc.toObject(Comentario.class));
-                        } catch (Exception e) {
-                            Log.w(TAG, "Comentario inválido: " + doc.getId(), e);
-                        }
-                    }
-                    Collections.sort(lista, (a, b) ->
+                    List<Comentario> lista = mapearLista(consulta, Comentario.class);
+                    lista.sort((a, b) ->
                             Long.compare(FechaUtil.milisegundos(b.getFecha()),
                                     FechaUtil.milisegundos(a.getFecha())));
                     resultado.postValue(lista);
                 })
                 .addOnFailureListener(e -> {
                     Log.w(TAG, "Error al leer comentarios", e);
-                    mensaje.postValue("Error al cargar comentarios: " + e.getMessage());
+                    mensaje.postValue(MensajesError.de(e, "cargar los comentarios"));
                     resultado.postValue(new ArrayList<>());
                 });
     }
@@ -66,7 +60,7 @@ public class AdminRepositorio {
                 })
                 .addOnFailureListener(e -> {
                     Log.w(TAG, "Error al eliminar comentario", e);
-                    mensaje.postValue("No se pudo eliminar: " + e.getMessage());
+                    mensaje.postValue(MensajesError.de(e, "eliminar el comentario"));
                 });
     }
 
@@ -78,22 +72,15 @@ public class AdminRepositorio {
         db.collection(Constantes.COL_PUNTAJES)
                 .get()
                 .addOnSuccessListener(consulta -> {
-                    List<Puntaje> lista = new ArrayList<>();
-                    for (QueryDocumentSnapshot doc : consulta) {
-                        try {
-                            lista.add(doc.toObject(Puntaje.class));
-                        } catch (Exception e) {
-                            Log.w(TAG, "Puntaje inválido: " + doc.getId(), e);
-                        }
-                    }
-                    Collections.sort(lista, (a, b) ->
+                    List<Puntaje> lista = mapearLista(consulta, Puntaje.class);
+                    lista.sort((a, b) ->
                             Long.compare(FechaUtil.milisegundos(b.getFecha()),
                                     FechaUtil.milisegundos(a.getFecha())));
                     resultado.postValue(lista);
                 })
                 .addOnFailureListener(e -> {
                     Log.w(TAG, "Error al leer participantes", e);
-                    mensaje.postValue("Error al cargar participantes: " + e.getMessage());
+                    mensaje.postValue(MensajesError.de(e, "cargar los participantes"));
                     resultado.postValue(new ArrayList<>());
                 });
     }
@@ -115,7 +102,7 @@ public class AdminRepositorio {
                 })
                 .addOnFailureListener(e -> {
                     Log.w(TAG, "Error al leer la participación", e);
-                    mensaje.postValue("Error al cargar respuestas: " + e.getMessage());
+                    mensaje.postValue(MensajesError.de(e, "cargar las respuestas"));
                     resultado.postValue(null);
                 });
     }
@@ -127,21 +114,34 @@ public class AdminRepositorio {
                                  MutableLiveData<String> mensaje) {
         db.collection(Constantes.COL_PREGUNTAS)
                 .get()
-                .addOnSuccessListener(consulta -> {
-                    List<Pregunta> lista = new ArrayList<>();
-                    for (QueryDocumentSnapshot doc : consulta) {
-                        try {
-                            lista.add(doc.toObject(Pregunta.class));
-                        } catch (Exception e) {
-                            Log.w(TAG, "Pregunta inválida: " + doc.getId(), e);
-                        }
-                    }
-                    resultado.postValue(lista);
-                })
+                .addOnSuccessListener(consulta ->
+                        resultado.postValue(mapearLista(consulta, Pregunta.class)))
                 .addOnFailureListener(e -> {
                     Log.w(TAG, "Error al leer preguntas", e);
-                    mensaje.postValue("Error al cargar preguntas: " + e.getMessage());
+                    mensaje.postValue(MensajesError.de(e, "cargar las preguntas"));
                     resultado.postValue(new ArrayList<>());
+                });
+    }
+
+    // READ: una sola pregunta por ID (para editarla)
+    public void obtenerPregunta(String id, MutableLiveData<Pregunta> resultado,
+                                MutableLiveData<String> mensaje) {
+        if (id == null || id.trim().isEmpty()) {
+            mensaje.postValue("No se pudo identificar la pregunta");
+            resultado.postValue(null);
+            return;
+        }
+        db.collection(Constantes.COL_PREGUNTAS).document(id)
+                .get()
+                .addOnSuccessListener(doc -> {
+                    Pregunta p = doc.toObject(Pregunta.class);
+                    if (p == null) mensaje.postValue("No se encontró la pregunta");
+                    resultado.postValue(p);
+                })
+                .addOnFailureListener(e -> {
+                    Log.w(TAG, "Error al leer pregunta", e);
+                    mensaje.postValue(MensajesError.de(e, "cargar la pregunta"));
+                    resultado.postValue(null);
                 });
     }
 
@@ -160,13 +160,28 @@ public class AdminRepositorio {
                 })
                 .addOnFailureListener(e -> {
                     Log.w(TAG, "Error al eliminar pregunta", e);
-                    mensaje.postValue("No se pudo eliminar: " + e.getMessage());
+                    mensaje.postValue(MensajesError.de(e, "eliminar la pregunta"));
                 });
     }
 
-    // CREATE: guarda una pregunta nueva (Firestore le inventa el ID)
+    // CREATE / UPDATE: si la pregunta trae ID la actualiza; si no, crea una nueva
     public void guardarPregunta(Pregunta pregunta, MutableLiveData<Boolean> guardado,
                                 MutableLiveData<String> mensaje) {
+        String id = pregunta.getId();
+        if (id != null && !id.trim().isEmpty()) {
+            db.collection(Constantes.COL_PREGUNTAS).document(id)
+                    .set(pregunta)
+                    .addOnSuccessListener(v -> {
+                        Log.d(TAG, "Pregunta actualizada: " + id);
+                        guardado.postValue(true);
+                    })
+                    .addOnFailureListener(e -> {
+                        Log.w(TAG, "Error al actualizar pregunta", e);
+                        mensaje.postValue(MensajesError.de(e, "actualizar la pregunta"));
+                        guardado.postValue(false);
+                    });
+            return;
+        }
         db.collection(Constantes.COL_PREGUNTAS)
                 .add(pregunta)
                 .addOnSuccessListener(ref -> {
@@ -175,8 +190,21 @@ public class AdminRepositorio {
                 })
                 .addOnFailureListener(e -> {
                     Log.w(TAG, "Error al guardar pregunta", e);
-                    mensaje.postValue("No se pudo guardar: " + e.getMessage());
+                    mensaje.postValue(MensajesError.de(e, "guardar la pregunta"));
                     guardado.postValue(false);
                 });
+    }
+
+    // Convierte los documentos de una consulta ignorando los que tengan formato inválido
+    private <T> List<T> mapearLista(QuerySnapshot consulta, Class<T> clase) {
+        List<T> lista = new ArrayList<>();
+        for (QueryDocumentSnapshot doc : consulta) {
+            try {
+                lista.add(doc.toObject(clase));
+            } catch (Exception e) {
+                Log.w(TAG, "Documento inválido en " + clase.getSimpleName() + ": " + doc.getId(), e);
+            }
+        }
+        return lista;
     }
 }
