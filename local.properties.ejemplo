@@ -1,0 +1,15 @@
+# Copia estas líneas dentro de tu archivo local.properties (ese archivo NO se sube a GitHub).
+# Es el ÚNICO lugar donde se editan la conexión a MySQL y la clave de Google Maps.
+
+# --- MySQL ---
+# Emulador de Android Studio: 10.0.2.2 (es el computador donde corre el emulador).
+# Celular real: la IP local de tu computador (ej. 192.168.1.50) o, con el cable USB,
+# ejecuta "adb reverse tcp:3306 tcp:3306" y usa 127.0.0.1.
+mysql.host=10.0.2.2
+mysql.puerto=3306
+mysql.bd=cira_quizz
+mysql.usuario=cira_app
+mysql.clave=cira_clave_local
+
+# --- Google Maps (Google Cloud Console > Maps SDK for Android > Credenciales) ---
+maps.api.key=PEGA_AQUI_TU_CLAVE_DE_GOOGLE_MAPS

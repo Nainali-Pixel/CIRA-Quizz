@@ -1,0 +1,74 @@
+rules_version = '2';
+
+// Reglas de seguridad de Firestore para CIRA-Quizz.
+// Cómo usarlas: Firebase Console > Firestore Database > pestaña "Reglas" > pegar > Publicar.
+// Antes de publicar, pruébalas en el "Simulador de reglas" de la misma pestaña.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Solo estos UID son administradores. Deben ser los mismos de Constantes.UIDS_ADMIN.
+    function esAdmin() {
+      return request.auth != null
+          && request.auth.uid in ['N2JFyZBpWCOfKAJf9t1SRkYSJ313'];
+    }
+
+    function haySesion() {
+      return request.auth != null;
+    }
+
+    // USUARIOS: cada usuario lee y actualiza su propio documento (sin poder asignarse rol admin).
+    // El admin puede leer y administrar cualquier usuario.
+    match /usuarios/{uid} {
+      allow read: if haySesion() && (request.auth.uid == uid || esAdmin());
+      allow create: if haySesion()
+          && request.auth.uid == uid
+          && (request.resource.data.rol == 'usuario' || esAdmin());
+      allow update: if haySesion()
+          && request.auth.uid == uid
+          && (request.resource.data.rol == resource.data.rol || esAdmin());
+      allow delete: if esAdmin();
+    }
+
+    // PREGUNTAS: cualquier usuario con sesión las lee; solo el admin las crea, edita o elimina.
+    match /preguntas/{id} {
+      allow read: if haySesion();
+      allow create, update, delete: if esAdmin();
+    }
+
+    // PUNTAJES: se leen con sesión; se crean validando los datos; solo el admin edita o elimina.
+    match /puntajes/{id} {
+      allow read: if haySesion();
+      allow create: if haySesion()
+          && request.resource.data.nombre is string
+          && request.resource.data.nombre.size() >= 2
+          && request.resource.data.nombre.size() <= 20
+          && request.resource.data.puntaje is int
+          && request.resource.data.total is int
+          && request.resource.data.puntaje >= 0
+          && request.resource.data.puntaje <= request.resource.data.total;
+      allow update, delete: if esAdmin();
+    }
+
+    // COMENTARIOS: cualquiera con sesión puede enviar uno; solo el admin los lee y elimina.
+    match /comentarios/{id} {
+      allow create: if haySesion()
+          && request.resource.data.texto is string
+          && request.resource.data.texto.size() >= 5
+          && request.resource.data.texto.size() <= 500;
+      allow read, delete: if esAdmin();
+    }
+
+    // REGISTROS DE RECICLAJE: cada usuario ve y modifica solo los suyos (campo ownerUid).
+    match /registros_reciclaje/{id} {
+      allow read, delete: if haySesion() && resource.data.ownerUid == request.auth.uid;
+      allow create: if haySesion() && request.resource.data.ownerUid == request.auth.uid;
+      allow update: if haySesion()
+          && resource.data.ownerUid == request.auth.uid
+          && request.resource.data.ownerUid == request.auth.uid;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
