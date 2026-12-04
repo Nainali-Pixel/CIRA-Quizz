@@ -4,120 +4,127 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.text.InputType;
 import android.util.Patterns;
+import android.view.View;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
-import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.devst.ciraquizz.repositorio.UsuarioRepositorio;
+import com.devst.ciraquizz.util.MensajesError;
 import com.google.firebase.auth.FirebaseAuth;
 
+// Pantalla de inicio de sesión y creación de cuenta con Firebase Authentication
 public class AuthActivity extends AppCompatActivity {
 
     private FirebaseAuth auth;
-    private EditText email, password;
-    private Button accion, cambiar;
-    private boolean registro = false;
+    private final UsuarioRepositorio usuarioRepositorio = new UsuarioRepositorio();
+    private TextView txtTituloAuth, txtSubtituloAuth;
+    private EditText edtCorreo, edtContrasena;
+    private CheckBox chkMostrarContrasena;
+    private ProgressBar cargandoAuth;
+    private Button btnAccionAuth, btnCambiarModo;
+    private boolean esRegistro = false;
 
     @Override
-    public void onCreate(Bundle state) {
-        super.onCreate(state);
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
         auth = FirebaseAuth.getInstance();
         if (auth.getCurrentUser() != null) {
             abrirMenu();
             return;
         }
-        mostrarFormulario();
-    }
 
-    private void mostrarFormulario() {
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(48, 64, 48, 32);
-        layout.setBackgroundColor(0xFFF1F8F2);
-        layout.setFitsSystemWindows(true);
+        setContentView(R.layout.activity_auth);
 
-        TextView titulo = new TextView(this);
-        titulo.setText("CIRA-Quizz\nAccede a tu cuenta");
-        titulo.setTextSize(26);
-        titulo.setTextColor(0xFF174B3A);
-        layout.addView(titulo, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        txtTituloAuth        = findViewById(R.id.txtTituloAuth);
+        txtSubtituloAuth     = findViewById(R.id.txtSubtituloAuth);
+        edtCorreo            = findViewById(R.id.edtCorreo);
+        edtContrasena        = findViewById(R.id.edtContrasena);
+        chkMostrarContrasena = findViewById(R.id.chkMostrarContrasena);
+        cargandoAuth         = findViewById(R.id.cargandoAuth);
+        btnAccionAuth        = findViewById(R.id.btnAccionAuth);
+        btnCambiarModo       = findViewById(R.id.btnCambiarModo);
 
-        email = campo("Correo electrónico");
-        email.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
-        layout.addView(email);
-
-        password = campo("Contraseña");
-        password.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        layout.addView(password);
-
-        accion = new Button(this);
-        accion.setText("Iniciar sesión");
-        layout.addView(accion);
-
-        cambiar = new Button(this);
-        cambiar.setText("¿No tienes cuenta? Crear cuenta");
-        layout.addView(cambiar);
-
-        setContentView(layout);
-
-        accion.setOnClickListener(v -> autenticar());
-        cambiar.setOnClickListener(v -> {
-            registro = !registro;
-            titulo.setText(registro ? "CIRA-Quizz\nCrear cuenta" : "CIRA-Quizz\nAccede a tu cuenta");
-            accion.setText(registro ? "Registrarme" : "Iniciar sesión");
-            cambiar.setText(registro ? "Ya tengo una cuenta" : "¿No tienes cuenta? Crear cuenta");
+        chkMostrarContrasena.setOnCheckedChangeListener((buttonView, marcado) -> {
+            int pos = edtContrasena.getSelectionEnd();
+            edtContrasena.setInputType(marcado
+                    ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                    : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+            if (pos >= 0) edtContrasena.setSelection(pos);
         });
+
+        btnAccionAuth.setOnClickListener(v -> autenticar());
+        btnCambiarModo.setOnClickListener(v -> {
+            esRegistro = !esRegistro;
+            actualizarModo();
+        });
+
+        actualizarModo();
     }
 
-    private EditText campo(String hint) {
-        EditText e = new EditText(this);
-        e.setHint(hint);
-        e.setSingleLine(true);
-        e.setLayoutParams(new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        return e;
+    private void actualizarModo() {
+        txtTituloAuth.setText(esRegistro ? "Crear una cuenta" : "Accede a tu cuenta");
+        txtSubtituloAuth.setText(esRegistro
+                ? "Regístrate con tu correo para guardar tu progreso"
+                : "Ingresa tu correo y contraseña para continuar");
+        btnAccionAuth.setText(esRegistro ? "Registrarme" : "Iniciar sesión");
+        btnCambiarModo.setText(esRegistro
+                ? "Ya tengo una cuenta · Iniciar sesión"
+                : "¿No tienes cuenta? Crear cuenta");
     }
 
     private void autenticar() {
-        String mail = email.getText().toString().trim();
-        String pass = password.getText().toString();
-        if (!Patterns.EMAIL_ADDRESS.matcher(mail).matches()) {
-            email.setError("Ingresa un correo válido");
+        String correo = edtCorreo.getText().toString().trim();
+        String clave = edtContrasena.getText().toString();
+        if (!Patterns.EMAIL_ADDRESS.matcher(correo).matches()) {
+            edtCorreo.setError("Ingresa un correo válido");
+            edtCorreo.requestFocus();
             return;
         }
-        if (pass.length() < 6) {
-            password.setError("Usa al menos 6 caracteres");
+        if (clave.length() < 6) {
+            edtContrasena.setError("Usa al menos 6 caracteres");
+            edtContrasena.requestFocus();
             return;
         }
-        setBusy(true);
-        if (registro) {
-            auth.createUserWithEmailAndPassword(mail, pass)
+
+        setOcupado(true);
+        if (esRegistro) {
+            auth.createUserWithEmailAndPassword(correo, clave)
                     .addOnSuccessListener(r -> abrirMenu())
-                    .addOnFailureListener(this::error);
+                    .addOnFailureListener(this::mostrarError);
         } else {
-            auth.signInWithEmailAndPassword(mail, pass)
+            auth.signInWithEmailAndPassword(correo, clave)
                     .addOnSuccessListener(r -> abrirMenu())
-                    .addOnFailureListener(this::error);
+                    .addOnFailureListener(this::mostrarError);
         }
     }
 
-    private void setBusy(boolean busy) {
-        email.setEnabled(!busy);
-        password.setEnabled(!busy);
-        accion.setEnabled(!busy);
-        cambiar.setEnabled(!busy);
+    private void setOcupado(boolean ocupado) {
+        edtCorreo.setEnabled(!ocupado);
+        edtContrasena.setEnabled(!ocupado);
+        chkMostrarContrasena.setEnabled(!ocupado);
+        btnAccionAuth.setEnabled(!ocupado);
+        btnCambiarModo.setEnabled(!ocupado);
+        cargandoAuth.setVisibility(ocupado ? View.VISIBLE : View.GONE);
+        if (ocupado) {
+            btnAccionAuth.setText(esRegistro ? "Creando cuenta…" : "Ingresando…");
+        } else {
+            actualizarModo();
+        }
     }
 
-    private void error(Exception e) {
-        setBusy(false);
-        Toast.makeText(this, "No se pudo autenticar: " + e.getLocalizedMessage(), Toast.LENGTH_LONG).show();
+    private void mostrarError(Exception e) {
+        setOcupado(false);
+        Toast.makeText(this, MensajesError.deAuth(e), Toast.LENGTH_LONG).show();
     }
 
     private void abrirMenu() {
+        usuarioRepositorio.registrarIngreso(auth.getCurrentUser());
         startActivity(new Intent(this, MenuActivity.class));
         finish();
     }

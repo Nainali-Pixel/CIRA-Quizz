@@ -6,19 +6,20 @@ import androidx.lifecycle.MutableLiveData;
 
 import com.devst.ciraquizz.model.Puntaje;
 import com.devst.ciraquizz.util.Constantes;
-import com.devst.ciraquizz.util.FechaUtil;
+import com.devst.ciraquizz.util.MensajesError;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.Query;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
+import com.google.firebase.firestore.QuerySnapshot;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 // Se comunica con Firestore para guardar y leer puntajes
 public class PuntajeRepositorio {
 
     private static final String TAG = "PuntajeRepositorio";
+    private static final int LIMITE_HISTORIAL = 50;
     private final FirebaseFirestore db = FirebaseFirestore.getInstance();
 
     // CREATE: guarda un puntaje nuevo (Firestore genera el ID con add)
@@ -34,7 +35,7 @@ public class PuntajeRepositorio {
                 })
                 .addOnFailureListener(e -> {
                     Log.w(TAG, "Error al guardar puntaje", e);
-                    mensaje.postValue("Error al guardar: " + e.getMessage());
+                    mensaje.postValue(MensajesError.de(e, "guardar tu puntaje"));
                     guardado.postValue(false);
                 });
     }
@@ -47,42 +48,37 @@ public class PuntajeRepositorio {
                 .orderBy("puntaje", Query.Direction.DESCENDING)
                 .limit(cantidad)
                 .get()
-                .addOnSuccessListener(consulta -> {
-                    List<Puntaje> lista = new ArrayList<>();
-                    for (QueryDocumentSnapshot doc : consulta) {
-                        lista.add(doc.toObject(Puntaje.class));
-                    }
-                    resultado.postValue(lista);
-                })
+                .addOnSuccessListener(consulta -> resultado.postValue(mapearPuntajes(consulta)))
                 .addOnFailureListener(e -> {
                     Log.w(TAG, "Error al leer puntajes", e);
-                    mensaje.postValue("Error al cargar puntajes: " + e.getMessage());
+                    mensaje.postValue(MensajesError.de(e, "cargar el ranking"));
                 });
     }
 
-    // READ: todos los puntajes ordenados por fecha (más recientes primero)
+    // READ: últimos puntajes ordenados por fecha (más recientes primero)
     public void obtenerHistorial(MutableLiveData<List<Puntaje>> resultado,
                                  MutableLiveData<String> mensaje) {
         db.collection(Constantes.COL_PUNTAJES)
+                .orderBy("fecha", Query.Direction.DESCENDING)
+                .limit(LIMITE_HISTORIAL)
                 .get()
-                .addOnSuccessListener(consulta -> {
-                    List<Puntaje> lista = new ArrayList<>();
-                    for (QueryDocumentSnapshot doc : consulta) {
-                        try {
-                            lista.add(doc.toObject(Puntaje.class));
-                        } catch (Exception e) {
-                            Log.w(TAG, "Documento de puntaje inválido: " + doc.getId(), e);
-                        }
-                    }
-                    Collections.sort(lista, (a, b) ->
-                            Long.compare(FechaUtil.milisegundos(b.getFecha()),
-                                    FechaUtil.milisegundos(a.getFecha())));
-                    resultado.postValue(lista);
-                })
+                .addOnSuccessListener(consulta -> resultado.postValue(mapearPuntajes(consulta)))
                 .addOnFailureListener(e -> {
                     Log.w(TAG, "Error al leer historial", e);
-                    mensaje.postValue("Error al cargar historial: " + e.getMessage());
+                    mensaje.postValue(MensajesError.de(e, "cargar el historial"));
                     resultado.postValue(new ArrayList<>());
                 });
+    }
+
+    private List<Puntaje> mapearPuntajes(QuerySnapshot consulta) {
+        List<Puntaje> lista = new ArrayList<>();
+        for (QueryDocumentSnapshot doc : consulta) {
+            try {
+                lista.add(doc.toObject(Puntaje.class));
+            } catch (Exception e) {
+                Log.w(TAG, "Documento de puntaje inválido: " + doc.getId(), e);
+            }
+        }
+        return lista;
     }
 }

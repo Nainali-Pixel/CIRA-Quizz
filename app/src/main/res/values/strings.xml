@@ -3,21 +3,33 @@
     <string name="titulo_menu">Menú Principal</string>
     <string name="subtitulo_menu">¡Recicla y aprende!</string>
 
+    <string name="emoji_reciclaje">♻️</string>
+    <string name="emoji_camara">📷</string>
+    <string name="emoji_trofeo">🏆</string>
+    <string name="emoji_lista">📋</string>
+    <string name="emoji_comentario">💬</string>
+    <string name="emoji_info">ℹ️</string>
+    <string name="emoji_caja">📦</string>
+    <string name="simbolo_volver">‹</string>
+
     <string name="boton_escanear_qr">Escanear QR</string>
     <string name="desc_escanear_qr">Apunta al código del contenedor</string>
     <string name="boton_quiz">Quiz</string>
     <string name="desc_quiz">10 preguntas por partida</string>
     <string name="boton_historial">Historial</string>
     <string name="desc_historial">Puntajes guardados</string>
-    <string name="boton_materiales">Materiales</string>
-    <string name="desc_materiales">Qué se puede reciclar</string>
+    <string name="boton_materiales">Guía de reciclaje</string>
+    <string name="desc_materiales">Materiales y consejos</string>
     <string name="boton_opinion">Opinión /\nSugerencias</string>
     <string name="boton_sobre_nosotros">Sobre\nnosotros</string>
-    <string name="boton_administracion">Administración</string>
+    <string name="boton_administracion">🔒  Administración</string>
+    <string name="sobre_nosotros_texto">CIRA-Quizz es una aplicación educativa sobre reciclaje y correcta clasificación de residuos.\n\nEscanea los códigos QR de los contenedores, pon a prueba tus conocimientos en el quiz, lleva tus registros de reciclaje y envíanos tus sugerencias.</string>
+
     <string name="titulo_comentarios">Comentarios de usuarios</string>
     <string name="titulo_participantes">Respuestas de participantes</string>
     <string name="titulo_admin_preguntas">Administrar preguntas</string>
     <string name="titulo_agregar_pregunta">Agregar pregunta</string>
+    <string name="titulo_editar_pregunta">Editar pregunta</string>
     <string name="titulo_panel_admin">Panel de administración</string>
     <string name="desc_panel_admin">Gestiona comentarios, resultados de participantes y el banco de preguntas.</string>
     <string name="desc_admin_comentarios">Revisa y elimina comentarios de usuarios</string>
@@ -25,6 +37,75 @@
     <string name="desc_admin_preguntas">Busca o elimina preguntas del quiz</string>
     <string name="desc_agregar_pregunta">Crea una pregunta nueva con o sin imagen</string>
     <string name="btn_agregar_pregunta_mas">＋ Agregar nueva pregunta</string>
+
+    <string name="hint_buscar_pregunta">Buscar pregunta</string>
+    <string name="filtro_todos_tipos">Todos los tipos</string>
+    <string name="filtro_con_imagen">Con imagen</string>
+    <string name="filtro_teorica">Teórica</string>
+    <string name="filtro_todas_categorias">Todas</string>
+    <string name="cat_carton_chip">📦 Cartón</string>
+    <string name="cat_aluminio_chip">🥫 Aluminio</string>
+    <string name="cat_plastico_chip">🧴 Plástico</string>
+    <string name="cat_otros_chip">♻️ Otros</string>
+    <string name="ayuda_admin_preguntas">Toca una pregunta para editarla o el ícono de basura para eliminarla.</string>
+    <string name="sin_preguntas_mostrar">No hay preguntas para mostrar</string>
+    <string name="desc_eliminar_pregunta">Eliminar pregunta</string>
+
+    <string name="hint_texto_pregunta">Texto de la pregunta</string>
+    <string name="label_categoria_residuo">Categoría del residuo</string>
+    <string name="label_opciones_correcta">Opciones (marca la correcta)</string>
+    <string name="hint_opcion_a">Opción A</string>
+    <string name="hint_opcion_b">Opción B</string>
+    <string name="hint_opcion_c">Opción C</string>
+    <string name="hint_opcion_d">Opción D</string>
+    <string name="label_lleva_imagen">¿La pregunta lleva imagen?</string>
+    <string name="chip_si_imagen">Sí, lleva imagen</string>
+    <string name="chip_solo_texto">No, solo texto</string>
+    <string name="desc_imagen_residuo">Imagen del residuo</string>
+    <string name="info_imagen_residuo">Imagen del residuo (solo si eliges Sí)</string>
+    <string name="info_imagen_emoji">Usa el emoji %1$s (puedes elegir otra imagen)</string>
+    <string name="info_imagen_seleccionada">Imagen seleccionada</string>
+    <string name="btn_elegir_imagen">Elegir imagen</string>
+    <string name="btn_guardar_pregunta">Guardar pregunta</string>
+    <string name="btn_guardar_cambios">Guardar cambios</string>
+
+    <string name="qr_instruccion_inicial">Toca aquí para escanear el QR del contenedor</string>
+    <string name="qr_permiso_camara">Necesitamos el permiso de la cámara para escanear.\nActívalo en Ajustes > Aplicaciones > CIRA-Quizz > Permisos.</string>
+    <string name="qr_cancelado">Escaneo cancelado. Toca aquí para intentar de nuevo</string>
+    <string name="qr_residuo_detectado">Residuo detectado</string>
+    <string name="qr_no_reconocido">QR no reconocido</string>
+    <string name="qr_codigo_no_reconocido">Código no reconocido</string>
+    <string name="qr_no_pertenece">Este código QR no pertenece a un contenedor CIRA.</string>
+    <string name="qr_observa_residuo">Observa el residuo escaneado</string>
+    <string name="qr_pregunta_tipo">¿Qué tipo de residuo crees que es?</string>
+    <string name="qr_ayuda_pregunta">Elige una opción para descubrir su categoría y consejo</string>
+    <string name="qr_respuesta_correcta_defecto">✓ ¡Correcto!</string>
+    <string name="qr_respuesta_correcta">✓ ¡Correcto! Muy bien, identificaste el residuo.</string>
+    <string name="qr_respuesta_incorrecta">✗ Incorrecto. Pertenece a: %1$s</string>
+    <string name="qr_opcion_correcta_formato">%1$s ✓</string>
+    <string name="qr_opcion_incorrecta_formato">%1$s ✗</string>
+    <string name="qr_categoria_formato">Categoría: %1$s</string>
+    <string name="qr_consejo_formato">💡 %1$s</string>
+    <string name="qr_ejemplo_nombre">Caja de cereal</string>
+    <string name="qr_ejemplo_categoria">Categoría: Cartón</string>
+    <string name="qr_ejemplo_consejo">Aplánala antes de depositarla.</string>
+    <string name="qr_continuar_quiz">🏆  Continuar al Quiz</string>
+    <string name="qr_escanear_otro">📷  Escanear otro QR</string>
+
+    <string name="guia_si_recicla">✅ Sí se recicla</string>
+    <string name="guia_no_recicla">🚫 No se recicla</string>
+    <string name="guia_consejo">💡 Consejo</string>
+    <string name="guia_ejemplos_qr">🔎 Ejemplos que reconoce el escáner QR</string>
+    <string name="guia_titulo_consejos">Consejos de reciclaje</string>
+
+    <string name="formato_puntaje">Puntaje: %1$d / %2$d</string>
+    <string name="btn_puntaje_guardado">✓ Guardado</string>
+
+    <string name="titulo_mis_registros">Mis registros de reciclaje</string>
+    <string name="registro_titulo_formato">%1$s  %2$s</string>
+    <string name="registro_categoria_cantidad">%1$s · Cantidad: %2$d</string>
+    <string name="registro_detalle_formato">Detalle: %1$s</string>
+    <string name="registro_label_categoria">Categoría</string>
 
     <string name="titulo_enviar_comentario">Opinión y sugerencias</string>
     <string name="subtitulo_enviar_comentario">Cuéntanos tu experiencia</string>
@@ -38,7 +119,7 @@
 
     <string name="titulo_historial">Historial de puntajes</string>
     <string name="btn_mis_registros">♻️ Mis registros de reciclaje</string>
-    <string name="titulo_materiales">Guía de materiales</string>
-    <string name="desc_guia_materiales">Aprende en qué contenedor va cada residuo antes de reciclar.</string>
+    <string name="titulo_materiales">Guía de reciclaje</string>
+    <string name="desc_guia_materiales">Elige un material para saber qué sí y qué no se recicla, o revisa los consejos.</string>
     <string name="cerrar_sesion">Cerrar sesión</string>
 </resources>

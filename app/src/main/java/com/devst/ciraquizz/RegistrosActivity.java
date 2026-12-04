@@ -2,19 +2,23 @@ package com.devst.ciraquizz;
 
 import android.os.Bundle;
 import android.text.InputType;
+import android.view.LayoutInflater;
+import android.view.View;
 import android.widget.ArrayAdapter;
-import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 
 import com.devst.ciraquizz.model.RegistroReciclaje;
+import com.devst.ciraquizz.util.CatalogoResiduos;
+import com.devst.ciraquizz.util.Constantes;
+import com.devst.ciraquizz.util.MensajesError;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
@@ -22,19 +26,28 @@ import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.ListenerRegistration;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
+// Pantalla de registros personales de reciclaje (CRUD privado en Firestore por ownerUid)
 public class RegistrosActivity extends AppCompatActivity {
+
+    private static final String COLECCION = "registros_reciclaje";
+    private static final String[] CATEGORIAS = {
+            CatalogoResiduos.nombreContenedor(Constantes.CARTON),
+            CatalogoResiduos.nombreContenedor(Constantes.ALUMINIO),
+            CatalogoResiduos.nombreContenedor(Constantes.PLASTICO),
+            CatalogoResiduos.nombreContenedor(Constantes.OTROS)
+    };
+
     private FirebaseFirestore db;
     private String uid;
-    private LinearLayout lista;
+    private LinearLayout listaRegistros;
+    private TextView txtSinRegistros;
     private ListenerRegistration listener;
-    private static final String COLECCION = "registros_reciclaje";
 
     @Override
-    protected void onCreate(Bundle state) {
-        super.onCreate(state);
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
         uid = FirebaseAuth.getInstance().getUid();
         if (uid == null) {
             Toast.makeText(this, "Debes iniciar sesión para ver tus registros", Toast.LENGTH_SHORT).show();
@@ -43,40 +56,13 @@ public class RegistrosActivity extends AppCompatActivity {
         }
         db = FirebaseFirestore.getInstance();
 
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(28, 24, 28, 24);
-        root.setBackgroundColor(0xFFF1F8F2);
-        root.setFitsSystemWindows(true);
+        setContentView(R.layout.activity_registros);
+        ((TextView) findViewById(R.id.txtTituloAdmin)).setText(R.string.titulo_mis_registros);
+        findViewById(R.id.btnAtras).setOnClickListener(v -> finish());
 
-        TextView title = new TextView(this);
-        title.setText("Mis registros de reciclaje");
-        title.setTextSize(23);
-        title.setTextColor(0xFF174B3A);
-        root.addView(title);
-
-        TextView info = new TextView(this);
-        info.setText("Cada cuenta solo puede consultar y administrar sus propios registros.");
-        root.addView(info);
-
-        Button nuevo = new Button(this);
-        nuevo.setText("＋ Agregar registro");
-        root.addView(nuevo);
-
-        ScrollView scroll = new ScrollView(this);
-        lista = new LinearLayout(this);
-        lista.setOrientation(LinearLayout.VERTICAL);
-        scroll.addView(lista);
-        root.addView(scroll, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
-
-        Button volver = new Button(this);
-        volver.setText("Volver");
-        root.addView(volver);
-
-        setContentView(root);
-        nuevo.setOnClickListener(v -> formulario(null));
-        volver.setOnClickListener(v -> finish());
+        listaRegistros = findViewById(R.id.listaRegistros);
+        txtSinRegistros = findViewById(R.id.txtSinRegistros);
+        findViewById(R.id.btnAgregarRegistro).setOnClickListener(v -> abrirFormulario(null));
     }
 
     @Override
@@ -86,16 +72,15 @@ public class RegistrosActivity extends AppCompatActivity {
         listener = db.collection(COLECCION).whereEqualTo("ownerUid", uid)
                 .addSnapshotListener((snap, error) -> {
                     if (error != null) {
-                        aviso("Error al consultar: " + error.getLocalizedMessage());
+                        aviso(MensajesError.de(error, "consultar tus registros"));
                         return;
                     }
-                    lista.removeAllViews();
+                    listaRegistros.removeAllViews();
                     if (snap == null || snap.isEmpty()) {
-                        TextView vacio = new TextView(this);
-                        vacio.setText("Aún no tienes registros. Agrega el primero.");
-                        lista.addView(vacio);
+                        txtSinRegistros.setVisibility(View.VISIBLE);
                         return;
                     }
+                    txtSinRegistros.setVisibility(View.GONE);
                     List<RegistroReciclaje> registros = new ArrayList<>();
                     for (DocumentSnapshot doc : snap.getDocuments()) {
                         RegistroReciclaje r = doc.toObject(RegistroReciclaje.class);
@@ -104,9 +89,10 @@ public class RegistrosActivity extends AppCompatActivity {
                             registros.add(r);
                         }
                     }
-                    Collections.sort(registros, (a, b) -> Long.compare(b.getActualizado(), a.getActualizado()));
+                    registros.sort((a, b) -> Long.compare(b.getActualizado(), a.getActualizado()));
+                    LayoutInflater inflater = LayoutInflater.from(this);
                     for (RegistroReciclaje r : registros) {
-                        tarjeta(r);
+                        agregarTarjeta(inflater, r);
                     }
                 });
     }
@@ -120,69 +106,71 @@ public class RegistrosActivity extends AppCompatActivity {
         }
     }
 
-    private void tarjeta(RegistroReciclaje r) {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(18, 14, 18, 14);
-        card.setBackgroundColor(0xFFFFFFFF);
+    private void agregarTarjeta(LayoutInflater inflater, RegistroReciclaje r) {
+        View tarjeta = inflater.inflate(R.layout.item_registro, listaRegistros, false);
 
-        TextView t = new TextView(this);
-        t.setText(r.getNombre() + " · " + r.getCategoria());
-        t.setTextSize(18);
-        t.setTextColor(0xFF174B3A);
+        ((TextView) tarjeta.findViewById(R.id.txtNombreRegistro))
+                .setText(getString(R.string.registro_titulo_formato, emojiCategoria(r.getCategoria()), r.getNombre()));
+        ((TextView) tarjeta.findViewById(R.id.txtCategoriaCantidad))
+                .setText(getString(R.string.registro_categoria_cantidad, r.getCategoria(), r.getCantidad()));
 
-        TextView d = new TextView(this);
-        String detalleTxt = (r.getDetalle() == null || r.getDetalle().trim().isEmpty()) ? "—" : r.getDetalle();
-        d.setText("Cantidad: " + r.getCantidad() + "\nDetalle: " + detalleTxt);
-        card.addView(t);
-        card.addView(d);
+        TextView txtDetalle = tarjeta.findViewById(R.id.txtDetalleRegistro);
+        if (r.getDetalle() != null && !r.getDetalle().trim().isEmpty()) {
+            txtDetalle.setText(getString(R.string.registro_detalle_formato, r.getDetalle()));
+            txtDetalle.setVisibility(View.VISIBLE);
+        }
 
-        LinearLayout acciones = new LinearLayout(this);
-        acciones.setOrientation(LinearLayout.HORIZONTAL);
-        Button editar = new Button(this);
-        editar.setText("Editar");
-        Button borrar = new Button(this);
-        borrar.setText("Eliminar");
-        acciones.addView(editar, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        acciones.addView(borrar, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        card.addView(acciones);
-
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(0, 12, 0, 4);
-        lista.addView(card, lp);
-
-        editar.setOnClickListener(v -> formulario(r));
-        borrar.setOnClickListener(v -> new AlertDialog.Builder(this)
+        tarjeta.findViewById(R.id.btnEditarRegistro).setOnClickListener(v -> abrirFormulario(r));
+        tarjeta.findViewById(R.id.btnEliminarRegistro).setOnClickListener(v -> new AlertDialog.Builder(this)
                 .setTitle("Eliminar registro")
-                .setMessage("¿Deseas eliminar “" + r.getNombre() + "”?")
+                .setMessage("¿Deseas eliminar \"" + r.getNombre() + "\"?")
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Eliminar", (a, b) -> eliminar(r))
                 .show());
+
+        listaRegistros.addView(tarjeta);
     }
 
-    private void formulario(RegistroReciclaje actual) {
-        LinearLayout box = new LinearLayout(this);
-        box.setPadding(24, 8, 24, 0);
-        box.setOrientation(LinearLayout.VERTICAL);
+    private String emojiCategoria(String categoria) {
+        if (categoria == null) return "♻️";
+        if (categoria.startsWith("Cartón")) return "📦";
+        if (categoria.startsWith("Aluminio")) return "🥫";
+        if (categoria.startsWith("Plástico")) return "🧴";
+        if (categoria.startsWith("Vidrio")) return "🍾";
+        return "♻️";
+    }
 
-        EditText nombre = edit("Residuo / material", box);
-        Spinner categoria = new Spinner(this);
-        String[] cats = {"Cartón", "Aluminio", "Plástico", "Vidrio", "Otros"};
-        categoria.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, cats));
-        box.addView(categoria);
+    private void abrirFormulario(RegistroReciclaje actual) {
+        float dp = getResources().getDisplayMetrics().density;
+        int pad = Math.round(20 * dp);
 
-        EditText cantidad = edit("Cantidad (número entero)", box);
-        cantidad.setInputType(InputType.TYPE_CLASS_NUMBER);
-        EditText detalle = edit("Detalle (opcional)", box);
+        LinearLayout contenedor = new LinearLayout(this);
+        contenedor.setPadding(pad, Math.round(12 * dp), pad, 0);
+        contenedor.setOrientation(LinearLayout.VERTICAL);
+
+        EditText edtNombre = crearCampo("Nombre del residuo (ej. Botella)", contenedor);
+        TextView lblCat = new TextView(this);
+        lblCat.setText(R.string.registro_label_categoria);
+        lblCat.setTextSize(13);
+        lblCat.setTextColor(ContextCompat.getColor(this, R.color.cira_texto_suave));
+        lblCat.setPadding(0, Math.round(10 * dp), 0, Math.round(4 * dp));
+        contenedor.addView(lblCat);
+
+        Spinner spCategoria = new Spinner(this);
+        spCategoria.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, CATEGORIAS));
+        contenedor.addView(spCategoria);
+
+        EditText edtCantidad = crearCampo("Cantidad (número entero)", contenedor);
+        edtCantidad.setInputType(InputType.TYPE_CLASS_NUMBER);
+        EditText edtDetalle = crearCampo("Detalle u observación (opcional)", contenedor);
 
         if (actual != null) {
-            nombre.setText(actual.getNombre());
-            cantidad.setText(String.valueOf(actual.getCantidad()));
-            detalle.setText(actual.getDetalle());
-            for (int i = 0; i < cats.length; i++) {
-                if (cats[i].equals(actual.getCategoria())) {
-                    categoria.setSelection(i);
+            edtNombre.setText(actual.getNombre());
+            edtCantidad.setText(String.valueOf(actual.getCantidad()));
+            edtDetalle.setText(actual.getDetalle());
+            for (int i = 0; i < CATEGORIAS.length; i++) {
+                if (CATEGORIAS[i].equals(actual.getCategoria())) {
+                    spCategoria.setSelection(i);
                     break;
                 }
             }
@@ -190,46 +178,50 @@ public class RegistrosActivity extends AppCompatActivity {
 
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle(actual == null ? "Nuevo registro" : "Editar registro")
-                .setView(box)
+                .setView(contenedor)
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Guardar", null)
                 .create();
 
         dialog.setOnShowListener(x -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            String n = nombre.getText().toString().trim();
-            String q = cantidad.getText().toString().trim();
-            if (n.isEmpty()) {
-                nombre.setError("Campo obligatorio");
+            String nombre = edtNombre.getText().toString().trim();
+            String cantTexto = edtCantidad.getText().toString().trim();
+            if (nombre.isEmpty()) {
+                edtNombre.setError("Campo obligatorio");
                 return;
             }
             long cantVal;
             try {
-                cantVal = Long.parseLong(q);
+                cantVal = Long.parseLong(cantTexto);
             } catch (NumberFormatException e) {
-                cantidad.setError("Ingresa un número entero válido");
+                edtCantidad.setError("Ingresa un número entero válido");
                 return;
             }
             if (cantVal <= 0) {
-                cantidad.setError("Ingresa una cantidad mayor que cero");
+                edtCantidad.setError("Ingresa una cantidad mayor que cero");
                 return;
             }
-            RegistroReciclaje r = new RegistroReciclaje(
-                    n,
-                    categoria.getSelectedItem().toString(),
+            RegistroReciclaje nuevo = new RegistroReciclaje(
+                    nombre,
+                    spCategoria.getSelectedItem().toString(),
                     cantVal,
-                    detalle.getText().toString().trim(),
+                    edtDetalle.getText().toString().trim(),
                     uid,
                     System.currentTimeMillis());
-            guardar(r, actual, dialog);
+            guardar(nuevo, actual, dialog);
         }));
         dialog.show();
     }
 
-    private EditText edit(String hint, LinearLayout box) {
-        EditText e = new EditText(this);
-        e.setHint(hint);
-        box.addView(e);
-        return e;
+    private EditText crearCampo(String hint, LinearLayout contenedor) {
+        float dp = getResources().getDisplayMetrics().density;
+        EditText campo = new EditText(this);
+        campo.setHint(hint);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = Math.round(8 * dp);
+        contenedor.addView(campo, lp);
+        return campo;
     }
 
     private void guardar(RegistroReciclaje r, RegistroReciclaje anterior, AlertDialog dialog) {
@@ -248,7 +240,7 @@ public class RegistrosActivity extends AppCompatActivity {
                     dialog.dismiss();
                     aviso(anterior == null ? "Registro creado" : "Registro actualizado");
                 })
-                .addOnFailureListener(e -> aviso("No se pudo guardar: " + e.getLocalizedMessage()));
+                .addOnFailureListener(e -> aviso(MensajesError.de(e, "guardar el registro")));
     }
 
     private void eliminar(RegistroReciclaje r) {
@@ -258,7 +250,7 @@ public class RegistrosActivity extends AppCompatActivity {
         }
         db.collection(COLECCION).document(r.getId()).delete()
                 .addOnSuccessListener(v -> aviso("Registro eliminado"))
-                .addOnFailureListener(e -> aviso("No se pudo eliminar: " + e.getLocalizedMessage()));
+                .addOnFailureListener(e -> aviso(MensajesError.de(e, "eliminar el registro")));
     }
 
     private void aviso(String s) {

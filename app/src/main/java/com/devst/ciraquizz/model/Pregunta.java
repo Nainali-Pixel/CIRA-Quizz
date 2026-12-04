@@ -6,6 +6,7 @@ import com.google.firebase.firestore.Exclude;
 import java.util.List;
 
 // Representa una pregunta del quiz guardada en Firestore (colección "preguntas")
+@SuppressWarnings("unused") // Firestore usa los getters/setters y constructor vacío por reflexión
 public class Pregunta {
 
     @DocumentId
@@ -14,6 +15,7 @@ public class Pregunta {
     private List<String> opciones;  // Siempre 4 opciones (A, B, C, D)
     private int correcta;           // Posición de la opción correcta: 0, 1, 2 o 3
     private String tipo;            // "IMAGEN" o "TEORICA"
+    private String categoria;       // "CARTON", "ALUMINIO", "PLASTICO" u "OTROS"
     private String imagen;          // Emoji del residuo, o "" si no lleva imagen
     private String residuo;         // Nombre corto, para el historial (ej: "Lata de aluminio")
     private String creadoPor;       // UID del administrador que la creó
@@ -25,10 +27,16 @@ public class Pregunta {
 
     public Pregunta(String texto, List<String> opciones, int correcta,
                     String tipo, String imagen, String residuo, String creadoPor) {
+        this(texto, opciones, correcta, tipo, null, imagen, residuo, creadoPor);
+    }
+
+    public Pregunta(String texto, List<String> opciones, int correcta,
+                    String tipo, String categoria, String imagen, String residuo, String creadoPor) {
         this.texto = texto;
         this.opciones = opciones;
         this.correcta = correcta;
         this.tipo = tipo;
+        this.categoria = categoria;
         this.imagen = imagen;
         this.residuo = residuo;
         this.creadoPor = creadoPor;
@@ -50,6 +58,9 @@ public class Pregunta {
     public String getTipo() { return tipo; }
     public void setTipo(String tipo) { this.tipo = tipo; }
 
+    public String getCategoria() { return categoria; }
+    public void setCategoria(String categoria) { this.categoria = categoria; }
+
     public String getImagen() { return imagen; }
     public void setImagen(String imagen) { this.imagen = imagen; }
 
@@ -61,6 +72,7 @@ public class Pregunta {
 
     public String getImagenBase64() { return imagenBase64; }
     public void setImagenBase64(String imagenBase64) { this.imagenBase64 = imagenBase64; }
+
     // @Exclude: Firestore no guarda este método como campo
     @Exclude
     public boolean tieneImagen() {
@@ -71,5 +83,4 @@ public class Pregunta {
     public boolean tieneFoto() {
         return imagenBase64 != null && !imagenBase64.isEmpty();
     }
-
 }

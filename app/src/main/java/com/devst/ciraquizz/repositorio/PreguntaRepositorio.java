@@ -5,8 +5,11 @@ import android.util.Log;
 import androidx.lifecycle.MutableLiveData;
 
 import com.devst.ciraquizz.model.Pregunta;
+import com.devst.ciraquizz.util.AdminGuard;
 import com.devst.ciraquizz.util.Constantes;
+import com.devst.ciraquizz.util.MensajesError;
 import com.devst.ciraquizz.util.PreguntasEjemplo;
+import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
 import com.google.firebase.firestore.WriteBatch;
@@ -27,8 +30,13 @@ public class PreguntaRepositorio {
                 .get()
                 .addOnSuccessListener(consulta -> {
                     if (consulta.isEmpty()) {
-                        // Primera vez: la colección no existe, subimos las de ejemplo
-                        cargarPreguntasEjemplo(resultado, mensaje);
+                        // Solo el admin tiene permiso en Firestore para subir las preguntas iniciales.
+                        // Si entra otro usuario antes, usamos las de ejemplo en memoria sin dar error.
+                        if (AdminGuard.esAdmin(FirebaseAuth.getInstance().getCurrentUser())) {
+                            cargarPreguntasEjemplo(resultado, mensaje);
+                        } else {
+                            resultado.postValue(PreguntasEjemplo.obtener());
+                        }
                         return;
                     }
                     List<Pregunta> lista = new ArrayList<>();
@@ -44,7 +52,7 @@ public class PreguntaRepositorio {
                 })
                 .addOnFailureListener(e -> {
                     Log.w(TAG, "Error al leer preguntas", e);
-                    mensaje.postValue("Error al cargar preguntas: " + e.getMessage());
+                    mensaje.postValue(MensajesError.de(e, "cargar las preguntas"));
                     resultado.postValue(new ArrayList<>());
                 });
     }
@@ -60,12 +68,12 @@ public class PreguntaRepositorio {
                 .addOnSuccessListener(v -> {
                     Log.d(TAG, "Preguntas de ejemplo guardadas");
                     mensaje.postValue("Se cargaron las preguntas iniciales");
-                    obtenerPreguntas(resultado, mensaje); // ahora sí las leemos
+                    obtenerPreguntas(resultado, mensaje);
                 })
                 .addOnFailureListener(e -> {
                     Log.w(TAG, "Error al guardar ejemplos", e);
-                    mensaje.postValue("Error al crear preguntas: " + e.getMessage());
-                    resultado.postValue(new ArrayList<>());
+                    mensaje.postValue(MensajesError.de(e, "crear las preguntas de ejemplo"));
+                    resultado.postValue(PreguntasEjemplo.obtener());
                 });
     }
 }

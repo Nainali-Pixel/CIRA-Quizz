@@ -27,23 +27,25 @@ public class ResultadoViewModel extends ViewModel {
         repositorio.obtenerMejores(3, mejores, mensaje);
     }
 
-    public void guardarPuntaje(String nombre, int aciertos, int total,
-                               List<Map<String, Object>> respuestas) {
+    // Devuelve true si se envió el guardado (así la pantalla puede bloquear el botón mientras espera)
+    public boolean guardarPuntaje(String nombre, int aciertos, int total,
+                                  List<Map<String, Object>> respuestas) {
         // Validaciones del formulario
         String limpio = nombre == null ? "" : nombre.trim();
         if (limpio.isEmpty()) {
             mensaje.setValue("Ingresa tu nombre para guardar");
-            return;
+            return false;
         }
         if (limpio.length() < 2 || limpio.length() > 20) {
             mensaje.setValue("El nombre debe tener entre 2 y 20 letras");
-            return;
+            return false;
         }
         if (Boolean.TRUE.equals(guardado.getValue())) {
             mensaje.setValue("Este puntaje ya fue guardado");
-            return;
+            return false;
         }
         Puntaje puntaje = new Puntaje(limpio, aciertos, total, respuestas);
         repositorio.guardarPuntaje(puntaje, guardado, mensaje);
+        return true;
     }
 }

@@ -2,6 +2,7 @@ package com.devst.ciraquizz;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.view.View;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -9,6 +10,7 @@ import android.widget.TextView;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.devst.ciraquizz.util.AdminGuard;
 import com.devst.ciraquizz.util.Constantes;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
@@ -40,7 +42,7 @@ public class MenuActivity extends AppCompatActivity {
                 startActivity(new Intent(this, HistorialActivity.class)));
 
         findViewById(R.id.cardMateriales).setOnClickListener(v ->
-                startActivity(new Intent(this, MaterialesActivity.class)));
+                startActivity(new Intent(this, GuiaReciclajeActivity.class)));
 
         findViewById(R.id.btnOpinion).setOnClickListener(v -> {
             Intent intent = new Intent(this, EnviarComentarioActivity.class);
@@ -50,7 +52,11 @@ public class MenuActivity extends AppCompatActivity {
 
         findViewById(R.id.btnSobreNosotros).setOnClickListener(v -> mostrarSobreNosotros());
 
-        findViewById(R.id.btnAdministracion).setOnClickListener(v ->
+        // La opción de administración solo se muestra para la cuenta admin.
+        // Para el resto de usuarios queda oculta (GONE) y ni siquiera ocupa espacio.
+        View btnAdministracion = findViewById(R.id.btnAdministracion);
+        btnAdministracion.setVisibility(AdminGuard.esAdmin(usuario) ? View.VISIBLE : View.GONE);
+        btnAdministracion.setOnClickListener(v ->
                 startActivity(new Intent(this, AdminPanelActivity.class)));
 
         findViewById(R.id.btnCerrarSesion).setOnClickListener(v -> confirmarCerrarSesion(usuario));
@@ -72,9 +78,7 @@ public class MenuActivity extends AppCompatActivity {
         contenido.addView(logo, lpLogo);
 
         TextView texto = new TextView(this);
-        texto.setText("CIRA-Quizz es una aplicación educativa sobre reciclaje y correcta clasificación de residuos.\n\n"
-                + "Escanea los códigos QR de los contenedores, pon a prueba tus conocimientos en el quiz, "
-                + "lleva tus registros de reciclaje y envíanos tus sugerencias.");
+        texto.setText(R.string.sobre_nosotros_texto);
         texto.setTextSize(14f);
         contenido.addView(texto);
 

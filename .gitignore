@@ -13,3 +13,4 @@
 .externalNativeBuild
 .cxx
 local.properties
+/oracleJdk-27/

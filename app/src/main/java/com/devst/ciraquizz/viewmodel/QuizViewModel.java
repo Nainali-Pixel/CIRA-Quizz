@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModel;
 
 import com.devst.ciraquizz.model.Pregunta;
 import com.devst.ciraquizz.repositorio.PreguntaRepositorio;
+import com.devst.ciraquizz.util.Constantes;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -67,8 +68,27 @@ public class QuizViewModel extends ViewModel {
         }
         if (validas.isEmpty()) return;
 
-        Collections.shuffle(validas);
-        partida.addAll(validas.subList(0, Math.min(PREGUNTAS_POR_PARTIDA, validas.size())));
+        // Separamos las preguntas con imagen (emoji o foto) de las teóricas
+        List<Pregunta> conImagen = new ArrayList<>();
+        List<Pregunta> teoricas = new ArrayList<>();
+        for (Pregunta p : validas) {
+            if (Constantes.TIPO_IMAGEN.equals(p.getTipo()) || p.tieneImagen() || p.tieneFoto()) {
+                conImagen.add(p);
+            } else {
+                teoricas.add(p);
+            }
+        }
+        Collections.shuffle(conImagen);
+        Collections.shuffle(teoricas);
+
+        // Tomamos 5 de cada tipo. Si de un tipo faltan, completamos con el otro hasta llegar a 10
+        int tomarImagen = Math.min(PREGUNTAS_POR_PARTIDA / 2, conImagen.size());
+        int tomarTeoricas = Math.min(PREGUNTAS_POR_PARTIDA - tomarImagen, teoricas.size());
+        tomarImagen = Math.min(PREGUNTAS_POR_PARTIDA - tomarTeoricas, conImagen.size());
+
+        partida.addAll(conImagen.subList(0, tomarImagen));
+        partida.addAll(teoricas.subList(0, tomarTeoricas));
+        Collections.shuffle(partida); // mezclamos para que no salgan todas las de imagen juntas
         indice = 0;
         aciertos = 0;
         ultimaElegida = -1;

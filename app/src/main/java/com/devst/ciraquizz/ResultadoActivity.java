@@ -2,8 +2,6 @@ package com.devst.ciraquizz;
 
 import android.content.Intent;
 import android.os.Bundle;
-import android.view.LayoutInflater;
-import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -11,10 +9,11 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.IntentCompat;
 import androidx.lifecycle.ViewModelProvider;
 
-import com.devst.ciraquizz.model.Puntaje;
 import com.devst.ciraquizz.util.Constantes;
+import com.devst.ciraquizz.util.TarjetaListaUtil;
 import com.devst.ciraquizz.viewmodel.ResultadoViewModel;
 
 import java.util.ArrayList;
@@ -49,7 +48,7 @@ public class ResultadoActivity extends AppCompatActivity {
         aciertos = getIntent().getIntExtra(EXTRA_ACIERTOS, 0);
         total = getIntent().getIntExtra(EXTRA_TOTAL, 10);
         ArrayList<HashMap<String, Object>> recibidas =
-                (ArrayList<HashMap<String, Object>>) getIntent().getSerializableExtra(EXTRA_RESPUESTAS);
+                IntentCompat.getSerializableExtra(getIntent(), EXTRA_RESPUESTAS, ArrayList.class);
         if (recibidas != null) respuestas = new ArrayList<>(recibidas);
 
         TextView txtPuntaje = findViewById(R.id.txtPuntaje);
@@ -58,7 +57,7 @@ public class ResultadoActivity extends AppCompatActivity {
         listaMejores   = findViewById(R.id.listaMejores);
         txtSinPuntajes = findViewById(R.id.txtSinPuntajes);
 
-        txtPuntaje.setText("Puntaje: " + aciertos + " / " + total);
+        txtPuntaje.setText(getString(R.string.formato_puntaje, aciertos, total));
 
         viewModel = new ViewModelProvider(this).get(ResultadoViewModel.class);
 
@@ -69,17 +68,23 @@ public class ResultadoActivity extends AppCompatActivity {
         viewModel.getGuardado().observe(this, ok -> {
             if (ok) {
                 btnGuardar.setEnabled(false);
-                btnGuardar.setText("✓ Guardado");
+                btnGuardar.setText(R.string.btn_puntaje_guardado);
                 edtNombre.setEnabled(false);
-                viewModel.cargarMejores(); // recargar el ranking con el nuevo puntaje
+                viewModel.cargarMejores();
+            } else {
+                btnGuardar.setEnabled(true);
             }
         });
 
-        viewModel.getMejores().observe(this, this::mostrarMejores);
+        viewModel.getMejores().observe(this, lista ->
+                TarjetaListaUtil.mostrarPuntajes(this, listaMejores, txtSinPuntajes, lista, false));
 
         // Botones
-        btnGuardar.setOnClickListener(v ->
-                viewModel.guardarPuntaje(edtNombre.getText().toString(), aciertos, total, respuestas));
+        btnGuardar.setOnClickListener(v -> {
+            boolean enviado = viewModel.guardarPuntaje(
+                    edtNombre.getText().toString(), aciertos, total, respuestas);
+            if (enviado) btnGuardar.setEnabled(false);
+        });
 
         findViewById(R.id.btnReintentar).setOnClickListener(v -> {
             startActivity(new Intent(this, QuizActivity.class));
@@ -96,32 +101,5 @@ public class ResultadoActivity extends AppCompatActivity {
         });
 
         viewModel.cargarMejores();
-    }
-
-    // Dibuja las filas de "Mejores Puntajes" usando item_puntaje.xml
-    private void mostrarMejores(List<Puntaje> lista) {
-        listaMejores.removeAllViews();
-        if (lista == null || lista.isEmpty()) {
-            txtSinPuntajes.setVisibility(View.VISIBLE);
-            return;
-        }
-        txtSinPuntajes.setVisibility(View.GONE);
-
-        LayoutInflater inflater = LayoutInflater.from(this);
-        for (int i = 0; i < lista.size(); i++) {
-            Puntaje p = lista.get(i);
-            View fila = inflater.inflate(R.layout.item_puntaje, listaMejores, false);
-
-            TextView txtPosicion = fila.findViewById(R.id.txtPosicion);
-            txtPosicion.setText(String.valueOf(i + 1));
-            if (i == 0) { // el primer lugar en amarillo
-                txtPosicion.setBackgroundTintList(
-                        getColorStateList(R.color.cira_amarillo));
-            }
-            ((TextView) fila.findViewById(R.id.txtNombre)).setText(p.getNombre());
-            ((TextView) fila.findViewById(R.id.txtPuntos)).setText(String.valueOf(p.getPuntaje()));
-
-            listaMejores.addView(fila);
-        }
     }
 }
